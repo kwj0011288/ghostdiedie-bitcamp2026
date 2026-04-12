@@ -4,7 +4,7 @@ import threading
 
 rooms: dict[str, dict] = {}
 
-ROOM_EXPIRE_SECONDS = 180  # 3 minutes
+ROOM_EXPIRE_SECONDS = 600  # 10 minutes
 
 
 def generate_room_code() -> str:
@@ -19,7 +19,8 @@ def cleanup_expired_rooms():
     """Delete expired rooms that are not currently playing."""
     now = time.time()
     expired = [
-        code for code, room in rooms.items()
+        code
+        for code, room in rooms.items()
         if now - room.get("created_at", now) > ROOM_EXPIRE_SECONDS
         and room.get("status") != "playing"
     ]
@@ -35,7 +36,9 @@ def _cleanup_loop():
         expired = cleanup_expired_rooms()
         if expired:
             for code in expired:
-                print(f"[room_manager] Room {code} expired after {ROOM_EXPIRE_SECONDS} seconds.")
+                print(
+                    f"[room_manager] Room {code} expired after {ROOM_EXPIRE_SECONDS} seconds."
+                )
 
 
 # Run cleanup in a background thread
