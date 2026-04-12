@@ -8,6 +8,15 @@ No VR headset. No motion sensors. No installation. Just open the URL and fight.
 
 ---
 
+## The Name
+
+**Ghost** — your opponent is invisible to you. You're staring at a screen, throwing punches and kicks at thin air.  
+**Die die (다이다이)** — a 1-on-1 fight, head to head.
+
+Put together: *a 1-on-1 fight against someone you can't see* — which is exactly what it feels like to play.
+
+---
+
 ## What It Is
 
 You punch — your character punches. You kick — your character kicks.  
