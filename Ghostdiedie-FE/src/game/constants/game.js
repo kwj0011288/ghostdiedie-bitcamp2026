@@ -1,4 +1,4 @@
-const ASSET_BASE = import.meta.env.ASSET_BASE
+const ASSET_BASE = import.meta.env.VITE_ASSET_BASE
 
 // Arena — circular colosseum
 export const ARENA_RADIUS = 12
