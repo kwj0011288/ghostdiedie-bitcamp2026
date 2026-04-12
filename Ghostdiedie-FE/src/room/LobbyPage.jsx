@@ -62,23 +62,28 @@ export default function LobbyPage({
         </div>
 
         <div className="animate-fade-in-right flex-1 flex justify-center">
-          <div className="flex flex-col items-center bg-black/60 backdrop-blur-xl border border-white/20 rounded-[28px] px-10 py-10 shadow-[0_8px_40px_rgba(0,0,0,0.5)] w-[360px]">
+          <div className="flex flex-col items-center bg-black/75 backdrop-blur-xl border border-white/12 rounded-lg px-10 py-10 shadow-[0_8px_60px_rgba(0,0,0,0.7)] w-[360px] relative">
+            {/* corner brackets */}
+            <span className="absolute top-3 left-3 w-4 h-4 border-t-2 border-l-2 border-white/30" />
+            <span className="absolute top-3 right-3 w-4 h-4 border-t-2 border-r-2 border-white/30" />
+            <span className="absolute bottom-3 left-3 w-4 h-4 border-b-2 border-l-2 border-white/30" />
+            <span className="absolute bottom-3 right-3 w-4 h-4 border-b-2 border-r-2 border-white/30" />
 
             <div className="w-full mb-5">
               <FaceUpload faceUrl={playerFaceUrl} onFaceUploaded={onFaceUploaded} />
             </div>
 
             <div className="w-full mb-6">
-              <label className="items-center block text-sm font-semibold text-gray-200 uppercase mb-3">
-                Your Name
+              <label className="block text-[10px] font-black tracking-[0.3em] text-white/35 uppercase mb-2">
+                Fighter Name
               </label>
               <input
                 type="text"
                 value={playerName}
                 onChange={e => setPlayerName(e.target.value)}
-                placeholder="Enter name..."
+                placeholder="ENTER NAME"
                 maxLength={20}
-                className="w-full h-14 rounded-2xl bg-white/20 border border-white/40 px-5 text-white text-lg font-semibold placeholder-gray-400 focus:outline-none focus:border-white/80 focus:bg-white/25 shadow-[inset_0_1px_3px_rgba(0,0,0,0.3)] transition-[border-color,background-color] duration-150"
+                className="w-full h-12 rounded-lg bg-black/60 border border-white/20 px-4 text-white text-base font-black tracking-widest uppercase placeholder-white/20 focus:outline-none focus:border-white/50 focus:bg-black/80 transition-[border-color,background-color] duration-150"
               />
             </div>
 
@@ -96,8 +101,8 @@ export default function LobbyPage({
             )}
 
             {!ready && (
-              <p className="mt-5 text-sm text-gray-400 tracking-wide">
-                {!playerFaceId ? 'Register your photo first.' : 'Enter your name to continue.'}
+              <p className="mt-5 text-[11px] text-white/35 tracking-[0.15em] uppercase text-center">
+                {!playerFaceId ? 'Register your face first.' : 'Enter your fighter name.'}
               </p>
             )}
           </div>

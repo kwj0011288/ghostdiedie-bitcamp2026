@@ -22,7 +22,13 @@ const MOVES = [
 
 function MoveCard({ src, label, desc }) {
   return (
-    <div className="flex flex-col rounded-[24px] border border-white/12 bg-black/55 overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
+    <div className="relative flex flex-col border border-white/12 bg-black/75 overflow-hidden shadow-[0_8px_40px_rgba(0,0,0,0.6)]">
+      {/* corner brackets */}
+      <span className="absolute top-2 left-2 z-10 w-3 h-3 border-t border-l border-white/30 pointer-events-none" />
+      <span className="absolute top-2 right-2 z-10 w-3 h-3 border-t border-r border-white/30 pointer-events-none" />
+      <span className="absolute bottom-2 left-2 z-10 w-3 h-3 border-b border-l border-white/30 pointer-events-none" />
+      <span className="absolute bottom-2 right-2 z-10 w-3 h-3 border-b border-r border-white/30 pointer-events-none" />
+
       <div className="relative aspect-video bg-black">
         <video
           src={src}
@@ -32,10 +38,17 @@ function MoveCard({ src, label, desc }) {
           playsInline
           className="w-full h-full object-cover"
         />
+        {/* scanline overlay */}
+        <div className="absolute inset-0 pointer-events-none"
+          style={{ background: 'repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(255,255,255,0.02) 3px, rgba(255,255,255,0.02) 4px)' }}
+        />
+        {/* label badge on video */}
+        <div className="absolute top-5 left-5">
+          <p className="text-[9px] font-black tracking-[0.3em] uppercase text-white/50">{label}</p>
+        </div>
       </div>
       <div className="px-5 py-4">
-        <p className="text-[11px] font-black tracking-[0.3em] uppercase text-white/40 mb-1.5">{label}</p>
-        <p className="text-base text-white/80 leading-snug">{desc}</p>
+        <p className="text-sm text-white/70 leading-snug">{desc}</p>
       </div>
     </div>
   )
@@ -52,10 +65,10 @@ export default function HowToPlay({ onBack }) {
         backgroundAttachment: 'fixed',
       }}
     >
-      <div className="fixed inset-0 bg-black/70 pointer-events-none" />
+      <div className="fixed inset-0 bg-black/75 pointer-events-none" />
 
       {/* Sticky header */}
-      <div className="sticky top-0 z-20 backdrop-blur-md bg-black/40 border-b border-white/8">
+      <div className="sticky top-0 z-20 backdrop-blur-md bg-black/60 border-b border-white/10">
         <div className="flex items-center gap-4 px-8 py-4 max-w-[1400px] mx-auto w-full">
           <Button variant="ghost" onClick={onBack}>
             <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -64,8 +77,8 @@ export default function HowToPlay({ onBack }) {
             Back
           </Button>
           <div className="flex-1 text-center">
-            <p className="text-[10px] font-bold tracking-[0.4em] text-white/35 uppercase">Controls</p>
-            <h1 className="text-2xl font-black tracking-wide text-white mt-0.5">HOW TO PLAY</h1>
+            <p className="text-[10px] font-black tracking-[0.4em] text-white/35 uppercase">Controls</p>
+            <h1 className="text-xl font-black tracking-[0.2em] text-white mt-0.5 uppercase">How to Play</h1>
           </div>
           <div className="w-20" />
         </div>
@@ -73,7 +86,7 @@ export default function HowToPlay({ onBack }) {
 
       {/* Scrollable grid */}
       <div className="relative z-10 px-8 py-8">
-        <div className="mx-auto max-w-[1200px] grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="mx-auto max-w-[1200px] grid grid-cols-1 lg:grid-cols-2 gap-6">
           {MOVES.map(move => (
             <MoveCard key={move.label} {...move} />
           ))}

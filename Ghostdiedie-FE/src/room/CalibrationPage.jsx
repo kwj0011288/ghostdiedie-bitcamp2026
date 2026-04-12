@@ -173,55 +173,60 @@ export default function CalibrationPage({ roomCode, userId, playerName, playerFa
       <div className="absolute inset-0 bg-black/70" />
 
       <div className="relative z-10 mx-auto flex w-full max-w-[1180px] items-center justify-center gap-10 px-8 py-10">
-        <div className="w-[420px] rounded-[32px] border border-white/15 bg-black/55 p-6 shadow-[0_20px_80px_rgba(0,0,0,0.4)]">
+        <div className="relative w-[420px] border border-white/12 bg-black/75 p-6 shadow-[0_20px_80px_rgba(0,0,0,0.6)]">
+          <span className="absolute top-3 left-3 w-4 h-4 border-t-2 border-l-2 border-white/30" />
+          <span className="absolute top-3 right-3 w-4 h-4 border-t-2 border-r-2 border-white/30" />
+          <span className="absolute bottom-3 left-3 w-4 h-4 border-b-2 border-l-2 border-white/30" />
+          <span className="absolute bottom-3 right-3 w-4 h-4 border-b-2 border-r-2 border-white/30" />
+
           <div className="mb-5">
-            <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-white/35">Calibration</p>
-            <h1 className="mt-2 text-4xl font-black tracking-wide text-white">GET READY</h1>
-            <p className="mt-3 text-sm text-white/55">
-              Check the camera connection and try a few test moves. The match starts once both players are ready.
+            <p className="text-[10px] font-black uppercase tracking-[0.3em] text-white/35">Calibration</p>
+            <h1 className="mt-2 text-3xl font-black tracking-widest uppercase text-white">GET READY</h1>
+            <p className="mt-3 text-xs text-white/45 tracking-wide">
+              Stand neutral, face the camera. Match starts once both players are ready.
             </p>
           </div>
 
-          <div className="mb-5 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
-            <div className="h-12 w-12 overflow-hidden rounded-full border border-white/15 bg-white/5">
+          <div className="mb-5 flex items-center gap-3 border border-white/10 bg-black/40 px-4 py-3">
+            <div className="h-12 w-12 overflow-hidden border border-white/15 bg-black shrink-0">
               {playerFaceUrl
                 ? <img src={playerFaceUrl} alt="" className="h-full w-full object-cover" />
                 : <div className="flex h-full w-full items-center justify-center text-white/25">?</div>}
             </div>
             <div className="min-w-0">
-              <p className="text-xs uppercase tracking-[0.25em] text-white/35">Player</p>
-              <p className="truncate text-lg font-bold text-white">{playerName || 'Player'}</p>
+              <p className="text-[9px] font-black uppercase tracking-[0.3em] text-white/35">Fighter</p>
+              <p className="truncate text-base font-black tracking-wider text-white uppercase">{playerName || 'Player'}</p>
             </div>
           </div>
 
-          <div className="space-y-3 text-sm text-white/65">
-            <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
-              <span>CV bridge status</span>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between border border-white/10 bg-black/40 px-4 py-3">
+              <span className="text-[10px] font-black tracking-[0.2em] uppercase text-white/40">CV Status</span>
               <div className="flex items-center gap-2">
                 <StatusDot active={cvReady} color={cvReady ? 'bg-green-400' : 'bg-yellow-400'} />
-                <span className="font-semibold capitalize text-white">{cvBridge.status}</span>
+                <span className="text-[10px] font-black tracking-[0.15em] uppercase text-white">{cvBridge.status}</span>
               </div>
             </div>
-            <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
-              <span>Your ready state</span>
+            <div className="flex items-center justify-between border border-white/10 bg-black/40 px-4 py-3">
+              <span className="text-[10px] font-black tracking-[0.2em] uppercase text-white/40">Your Status</span>
               <div className="flex items-center gap-2">
                 <StatusDot active={phase === 'waiting'} />
-                <span className="font-semibold text-white">{phase === 'waiting' ? 'Ready' : 'Not ready'}</span>
+                <span className="text-[10px] font-black tracking-[0.15em] uppercase text-white">{phase === 'waiting' ? 'Ready' : 'Not ready'}</span>
               </div>
             </div>
-            <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
-              <span>Opponent ready state</span>
+            <div className="flex items-center justify-between border border-white/10 bg-black/40 px-4 py-3">
+              <span className="text-[10px] font-black tracking-[0.2em] uppercase text-white/40">Opponent</span>
               <div className="flex items-center gap-2">
                 <StatusDot active={remoteReady} />
-                <span className="font-semibold text-white">{remoteReady ? 'Ready' : 'Waiting'}</span>
+                <span className="text-[10px] font-black tracking-[0.15em] uppercase text-white">{remoteReady ? 'Ready' : 'Waiting'}</span>
               </div>
             </div>
           </div>
 
-          <div className="mt-6 flex flex-col gap-3">
-            {errorMsg && <p className="text-sm text-red-400">{errorMsg}</p>}
+          <div className="mt-5 flex flex-col gap-3">
+            {errorMsg && <p className="text-xs text-red-400 tracking-wide">{errorMsg}</p>}
             {phase === 'waiting' && (
-              <p className="text-sm text-white/55">Waiting for your opponent to finish calibration.</p>
+              <p className="text-[10px] font-black tracking-[0.2em] uppercase text-white/35">Waiting for opponent...</p>
             )}
             <Button
               onClick={handleReady}
@@ -233,21 +238,26 @@ export default function CalibrationPage({ roomCode, userId, playerName, playerFa
           </div>
         </div>
 
-        <div className="w-[520px] rounded-[32px] border border-white/15 bg-black/55 p-5 shadow-[0_20px_80px_rgba(0,0,0,0.4)]">
+        <div className="relative w-[520px] border border-white/12 bg-black/75 p-5 shadow-[0_20px_80px_rgba(0,0,0,0.6)]">
+          <span className="absolute top-3 left-3 w-4 h-4 border-t-2 border-l-2 border-white/30" />
+          <span className="absolute top-3 right-3 w-4 h-4 border-t-2 border-r-2 border-white/30" />
+          <span className="absolute bottom-3 left-3 w-4 h-4 border-b-2 border-l-2 border-white/30" />
+          <span className="absolute bottom-3 right-3 w-4 h-4 border-b-2 border-r-2 border-white/30" />
+
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-white/35">Live CV</p>
-              <p className="mt-2 text-lg font-bold text-white">Preview & quick check</p>
+              <p className="text-[10px] font-black uppercase tracking-[0.3em] text-white/35">Live CV</p>
+              <p className="mt-1 text-base font-black tracking-widest uppercase text-white">Preview</p>
             </div>
             {cvBridge.lastAction?.action && !isCountingDown && !isCalibrating && (
-              <div className="rounded-full border border-green-400/30 bg-green-400/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.18em] text-green-300">
+              <div className="border border-green-400/30 bg-green-400/10 px-3 py-1 text-[9px] font-black uppercase tracking-[0.2em] text-green-300">
                 {cvBridge.lastAction.action}
               </div>
             )}
           </div>
 
-          {/* 카메라 피드 + 오버레이 */}
-          <div className="relative aspect-video overflow-hidden rounded-[24px] border border-white/10 bg-black">
+          {/* Camera feed */}
+          <div className="relative aspect-video overflow-hidden border border-white/10 bg-black">
             <canvas ref={cvBridge.attachDisplayCanvasRef} className="h-full w-full object-cover" />
 
             {/* 카운트다운/캘리브레이션 오버레이
@@ -290,9 +300,9 @@ export default function CalibrationPage({ roomCode, userId, playerName, playerFa
             )}
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-3 text-xs text-white/55">
-            <div className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">Make sure left and right punches are detected.</div>
-            <div className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">Verify kick, jump, and head attacks respond correctly.</div>
+          <div className="mt-4 grid grid-cols-2 gap-2 text-[10px] text-white/40">
+            <div className="border border-white/10 bg-black/40 px-4 py-3 font-black tracking-wide uppercase">Check L/R punch detection</div>
+            <div className="border border-white/10 bg-black/40 px-4 py-3 font-black tracking-wide uppercase">Verify kick, jump & head</div>
           </div>
         </div>
       </div>

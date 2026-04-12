@@ -16,43 +16,49 @@ function FighterCard({ character, selected, faceUrl, onClick }) {
       type="button"
       onClick={onClick}
       className={[
-        'group relative flex w-[220px] flex-col overflow-hidden rounded-[28px] border p-5 text-left transition-all duration-200',
+        'group relative flex w-[220px] flex-col overflow-hidden border p-5 text-left transition-all duration-200',
         selected
-          ? 'scale-[1.03] border-yellow-300 bg-white/16 shadow-[0_20px_80px_rgba(250,204,21,0.18)]'
-          : 'border-white/12 bg-black/35 hover:border-white/28 hover:bg-white/10',
+          ? 'border-yellow-300/70 bg-black/75 shadow-[0_0_40px_rgba(250,204,21,0.12)]'
+          : 'border-white/12 bg-black/75 hover:border-white/25',
       ].join(' ')}
       style={{
-        backgroundImage: `linear-gradient(180deg, ${character.accent}22 0%, rgba(0,0,0,0) 45%)`,
+        backgroundImage: `linear-gradient(180deg, ${character.accent}14 0%, rgba(0,0,0,0) 40%)`,
       }}
     >
+      {/* Corner brackets */}
+      <span className={`absolute top-2 left-2 w-3 h-3 border-t border-l transition-colors ${selected ? 'border-yellow-300/60' : 'border-white/25'}`} />
+      <span className={`absolute top-2 right-2 w-3 h-3 border-t border-r transition-colors ${selected ? 'border-yellow-300/60' : 'border-white/25'}`} />
+      <span className={`absolute bottom-2 left-2 w-3 h-3 border-b border-l transition-colors ${selected ? 'border-yellow-300/60' : 'border-white/25'}`} />
+      <span className={`absolute bottom-2 right-2 w-3 h-3 border-b border-r transition-colors ${selected ? 'border-yellow-300/60' : 'border-white/25'}`} />
+
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-bold tracking-[0.22em] text-white/45 uppercase">
+        <span className="text-[9px] font-black tracking-[0.3em] text-white/40 uppercase">
           {character.suit}
         </span>
         <span
-          className="h-3 w-3 rounded-full border border-white/20"
+          className="h-2.5 w-2.5 border border-white/20"
           style={{ backgroundColor: character.color }}
         />
       </div>
 
-      <div className="relative mt-5 flex h-[240px] items-end justify-center overflow-hidden rounded-[24px] border border-white/10 bg-[radial-gradient(circle_at_50%_25%,rgba(255,255,255,0.14),rgba(0,0,0,0.04)_45%,rgba(0,0,0,0.32)_100%)]">
-        <div className="absolute inset-x-6 top-5 h-24 rounded-full blur-2xl opacity-70" style={{ backgroundColor: `${character.accent}55` }} />
-        <div className="absolute top-6 z-20 h-24 w-24 overflow-hidden rounded-full border-4 border-white/20 bg-black/40 shadow-[0_10px_40px_rgba(0,0,0,0.4)]">
+      <div className="relative mt-4 flex h-[240px] items-end justify-center overflow-hidden border border-white/10 bg-black/50">
+        <div className="absolute inset-x-6 top-5 h-24 rounded-full blur-2xl opacity-50" style={{ backgroundColor: `${character.accent}55` }} />
+        <div className="absolute top-6 z-20 h-24 w-24 overflow-hidden border-2 border-white/20 bg-black/40">
           {faceUrl
             ? <img src={faceUrl} alt="" className="h-full w-full object-cover" />
-            : <div className="flex h-full w-full items-center justify-center text-white/30">NO FACE</div>}
+            : <div className="flex h-full w-full items-center justify-center text-[9px] font-black tracking-widest text-white/25 uppercase">No Face</div>}
         </div>
-        <div className="absolute bottom-0 z-10 h-[145px] w-[132px] rounded-t-[42px] border border-white/8" style={{ backgroundColor: character.color }} />
-        <div className="absolute bottom-[84px] z-20 h-14 w-[158px] rounded-[999px] border border-white/12 bg-black/20 blur-[1px]" />
-        <div className="absolute bottom-0 z-20 h-[120px] w-[56px] rounded-t-[20px] bg-black/18" />
+        <div className="absolute bottom-0 z-10 h-[145px] w-[132px] border border-white/8" style={{ backgroundColor: character.color }} />
+        <div className="absolute bottom-[84px] z-20 h-14 w-[158px] border border-white/12 bg-black/20 blur-[1px]" />
+        <div className="absolute bottom-0 z-20 h-[120px] w-[56px] bg-black/18" />
       </div>
 
       <div className="mt-4 flex items-end justify-between">
         <div>
-          <div className="text-lg font-black tracking-wide text-white">{character.label}</div>
-          <div className="mt-1 text-xs text-white/55">Your face stays fixed. Only outfit color changes.</div>
+          <div className="text-sm font-black tracking-[0.15em] uppercase text-white">{character.label}</div>
+          <div className="mt-1 text-[9px] tracking-wide text-white/40">Outfit only — face stays</div>
         </div>
-        {selected && <span className="text-xs font-black tracking-[0.2em] text-yellow-300 uppercase">Ready</span>}
+        {selected && <span className="text-[9px] font-black tracking-[0.25em] text-yellow-300 uppercase">Selected</span>}
       </div>
     </button>
   )
@@ -149,8 +155,8 @@ export default function CharacterSelect({ roomCode, userId, playerFaceUrl, onCon
 
       {/* Title */}
       <div className="relative z-10 pt-8 pb-4 text-center">
-        <h1 className="text-3xl font-black text-white tracking-wide">SELECT YOUR FIGHTER</h1>
-        <p className="text-sm text-gray-400 mt-2">Choose a character to fight with</p>
+        <p className="text-[10px] font-black tracking-[0.4em] uppercase text-white/30 mb-1">Character Select</p>
+        <h1 className="text-3xl font-black text-white tracking-[0.15em] uppercase">SELECT FIGHTER</h1>
       </div>
 
       <div className="relative z-10 mx-auto flex w-full max-w-[1080px] flex-1 flex-wrap items-center justify-center gap-5 px-8 py-8">
@@ -167,16 +173,16 @@ export default function CharacterSelect({ roomCode, userId, playerFaceUrl, onCon
 
       {/* Continue button */}
       <div className="relative z-10 flex flex-col items-center gap-3 pb-8">
-        {errorMsg && <p className="text-sm text-red-400">{errorMsg}</p>}
+        {errorMsg && <p className="text-xs font-black tracking-wide text-red-400 uppercase">{errorMsg}</p>}
         {phase === 'waiting' && (
-          <p className="text-sm text-gray-300">Waiting for opponent to continue...</p>
+          <p className="text-[10px] font-black tracking-[0.3em] uppercase text-white/35">Waiting for opponent...</p>
         )}
         <Button
           onClick={handleConfirm}
           disabled={!selected || phase === 'submitting' || phase === 'waiting'}
-          className="px-12 py-3 text-lg"
+          className="px-12"
         >
-          {phase === 'submitting' ? 'Continuing...' : phase === 'waiting' ? 'Waiting...' : 'Continue'}
+          {phase === 'submitting' ? 'Confirming...' : phase === 'waiting' ? 'Waiting...' : 'Confirm Fighter'}
         </Button>
       </div>
     </div>

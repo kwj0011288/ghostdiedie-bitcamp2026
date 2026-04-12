@@ -57,7 +57,7 @@ export function HUD({
     <div className="pointer-events-none absolute inset-0 z-10">
 
       {/* ── Round (top-center) ── */}
-      <div className="absolute top-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-0.5 bg-black/50 border border-white/8 rounded px-5 py-2">
+      <div className="absolute top-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-0.5 bg-black/65 border border-white/12 px-5 py-2">
         <span className="text-[9px] font-bold tracking-[0.22em] text-white/35 uppercase">Round</span>
         <span className="text-[30px] font-extrabold text-white leading-none tracking-wide">
           {String(roundNumber).padStart(2, '0')}
@@ -66,14 +66,14 @@ export function HUD({
           {/* Player round wins (left side) */}
           <div className="flex gap-1">
             {[0, 1].map(i => (
-              <span key={i} className={`w-2 h-2 rounded-full ${i < playerRoundWins ? 'bg-green-400' : 'bg-white/20'}`} />
+              <span key={i} className={`w-2 h-2 ${i < playerRoundWins ? 'bg-green-400' : 'bg-white/20'}`} />
             ))}
           </div>
           <span className="w-px h-3 bg-white/15" />
           {/* Opponent round wins (right side) */}
           <div className="flex gap-1">
             {[0, 1].map(i => (
-              <span key={i} className={`w-2 h-2 rounded-full ${i < opponentRoundWins ? 'bg-red-400' : 'bg-white/20'}`} />
+              <span key={i} className={`w-2 h-2 ${i < opponentRoundWins ? 'bg-red-400' : 'bg-white/20'}`} />
             ))}
           </div>
         </div>
@@ -119,7 +119,7 @@ export function HUD({
       </div>
 
       {/* ── Controls (bottom-center) ── */}
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-black/50 border border-white/6 rounded px-3.5 py-1.5">
+      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-black/65 border border-white/12 px-3.5 py-1.5">
         {cvMode ? (
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
@@ -162,9 +162,9 @@ export function HUD({
 
 function Portrait({ faceUrl }) {
   return (
-    <div className="shrink-0 w-14 h-14 rounded-[3px] bg-white/5 border border-white/10 flex flex-col items-center justify-center text-white/20 overflow-hidden relative">
+    <div className="shrink-0 w-14 h-14 bg-white/5 border border-white/10 flex flex-col items-center justify-center text-white/20 overflow-hidden relative">
       {faceUrl ? (
-        <img src={faceUrl} alt="portrait" className="absolute inset-0 w-full h-full object-cover" />
+        <img src={faceUrl} alt="portrait" className="absolute inset-0 w-full h-full object-cover scale-[1.4]" />
       ) : (
         <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <circle cx="12" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.4" />
@@ -217,7 +217,7 @@ function HpBar({ pct, rtl = false }) {
 
 function Key({ k, wide = false }) {
   return (
-    <kbd className={`inline-flex items-center justify-center h-[22px] rounded-[3px] bg-white/8 border border-white/15 text-[9px] font-bold text-white/55 uppercase tracking-wide ${wide ? 'px-2.5' : 'w-[22px]'}`}>
+    <kbd className={`inline-flex items-center justify-center h-[22px] bg-white/8 border border-white/15 text-[9px] font-black text-white/55 uppercase tracking-wider ${wide ? 'px-2.5' : 'w-[22px]'}`}>
       {k}
     </kbd>
   )
