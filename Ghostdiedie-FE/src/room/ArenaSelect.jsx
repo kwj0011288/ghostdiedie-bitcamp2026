@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getRoomStatus } from '../api/client'
+import Button from '../components/Button'
 import backgroundImg from '../assets/background/background.webp'
 
 const ARENAS = [
@@ -378,13 +379,9 @@ export default function ArenaSelect({ isOwner, roomCode, onArenaSelected }) {
       {isOwner && (
         <div className="relative z-10 flex flex-col items-center gap-3 pb-10">
           {errorMsg && <p className="text-sm text-red-400">{errorMsg}</p>}
-          <button
-            onClick={handleConfirm}
-            disabled={confirming}
-            className="px-16 py-4 rounded-2xl bg-yellow-400 text-black font-black text-lg tracking-wider uppercase hover:bg-yellow-300 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-          >
+          <Button onClick={handleConfirm} disabled={confirming} className="px-16 text-lg tracking-wider uppercase">
             {confirming ? 'Confirming...' : 'Confirm Arena'}
-          </button>
+          </Button>
         </div>
       )}
     </div>

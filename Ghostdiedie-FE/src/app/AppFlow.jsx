@@ -12,6 +12,7 @@ import JoinRoom from '../room/JoinRoom'
 import CharacterSelect from '../room/CharacterSelect'
 import ArenaSelect from '../room/ArenaSelect'
 import CalibrationPage from '../room/CalibrationPage'
+import HowToPlay from '../room/HowToPlay'
 
 /**
  * Route guard — redirects to fallback if condition is falsy.
@@ -123,7 +124,8 @@ export default function AppFlow() {
     <>
     <video ref={webcam.attachVideoRef} playsInline muted style={{ display: 'none' }} />
     <Routes>
-      <Route path="/" element={<LandingPage onStart={() => navigate('/start')} />} />
+      <Route path="/" element={<LandingPage onStart={() => navigate('/start')} onHowToPlay={() => navigate('/how-to-play')} />} />
+      <Route path="/how-to-play" element={<HowToPlay onBack={() => navigate('/')} />} />
 
       {/* /start — anyone can access */}
       <Route

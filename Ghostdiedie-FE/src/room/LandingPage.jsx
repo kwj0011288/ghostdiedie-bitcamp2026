@@ -2,7 +2,7 @@ import Button from '../components/Button'
 import backgroundImg from '../assets/background/background.webp'
 import logoImg from '../assets/background/logo.webp'
 
-export default function LandingPage({ onStart }) {
+export default function LandingPage({ onStart, onHowToPlay }) {
   return (
     <div
       className="min-h-screen flex flex-col items-center justify-center relative overflow-hidden select-none"
@@ -24,10 +24,13 @@ export default function LandingPage({ onStart }) {
         />
       </div>
 
-      {/* Start button */}
-      <div className="relative z-10 animate-fade-in-up" style={{ animationDelay: '0.3s' }}>
+      {/* Buttons */}
+      <div className="relative z-10 animate-fade-in-up flex flex-col items-center gap-3" style={{ animationDelay: '0.3s' }}>
         <Button onClick={onStart} className="px-16 text-base tracking-[0.2em]">
           START
+        </Button>
+        <Button onClick={onHowToPlay} variant="ghost" className="tracking-[0.2em] text-sm">
+          HOW TO PLAY
         </Button>
       </div>
     </div>
