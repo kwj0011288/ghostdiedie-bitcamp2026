@@ -1,6 +1,7 @@
 # Ghostdiedie
 
-> **Play now → [ghostdiedie.surf](https://ghostdiedie.surf/)**
+> **Play now → [ghostdiedie.surf](https://ghostdiedie.surf/)**  
+> **Technical paper → [project_tech_paper.tex](./project_tech_paper.tex)**
 
 A real-time multiplayer 3D fighting game controlled entirely through a standard laptop webcam.  
 No VR headset. No motion sensors. No installation. Just open the URL and fight.
