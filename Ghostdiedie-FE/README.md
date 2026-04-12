@@ -71,6 +71,7 @@ python main.py
 |---|---|---|
 | `VITE_API_BASE_URL` | `https://api.ghostdiedie.club` | Backend API URL |
 | `VITE_API_KEY` | (none) | API auth key |
+| `VITE_ASSET_BASE` | `https://pub-47d048287a894262a754bbc1e905b4ff.r2.dev` | Character model asset base URL |
 | `VITE_CV_BRIDGE_URL` | `ws://127.0.0.1:8765` | Local CV bridge WebSocket URL |
 
 ---
