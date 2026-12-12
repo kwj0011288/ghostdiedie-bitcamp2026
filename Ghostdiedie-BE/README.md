@@ -290,3 +290,14 @@ SUPABASE_URL=...
 SUPABASE_KEY=...
 API_KEY=...
 ```
+
+### Temporary player registration for a demo
+
+Registration and room lookup use Supabase by default. If the database is unavailable,
+set `DEMO_IN_MEMORY_USERS=1` and restart a single worker on one replica. Keep the three
+required variables above configured. The API key check still applies.
+
+The worker retains the last 64 registrations in memory. Restarting it clears them.
+Character data, match history and the leaderboard still require Supabase. Remove
+`DEMO_IN_MEMORY_USERS` and restart to resume persistent registration. Demo registrations
+are never copied to Supabase.
