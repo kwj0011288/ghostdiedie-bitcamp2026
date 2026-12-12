@@ -1,0 +1,1016 @@
+\documentclass[11pt,a4paper]{article}
+
+% ── Packages ──────────────────────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{amsmath}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  urlcolor=blue!60!black,
+  citecolor=blue!60!black,
+}
+
+% ── Header / Footer ──────────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\textit{Ghostdiedie --- Technical White Paper}}
+\rhead{\textit{Version 2.0 \textbar\ April 2026}}
+\cfoot{\thepage}
+
+% ── Listings style ────────────────────────────────────────────────────────────
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{gray!8},
+  frame=single,
+  framerule=0.4pt,
+  rulecolor=\color{gray!40},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  tabsize=2,
+}
+
+% ── Title ─────────────────────────────────────────────────────────────────────
+\title{%
+  \vspace{1cm}
+  {\Huge\bfseries\color{blue!60!black} Ghostdiedie}\\[0.4cm]
+  {\Large Technical White Paper}\\[0.6cm]
+  {\normalsize Version 2.0 \quad\textbar\quad April 2026}
+}
+\author{}
+\date{}
+
+\begin{document}
+
+\maketitle
+\vspace{-1cm}
+\begin{center}
+\fbox{\parbox{0.85\textwidth}{\centering\itshape
+A real-time multiplayer 3D fighting game controlled entirely
+through a standard laptop webcam.}}
+\end{center}
+
+\newpage
+\tableofcontents
+\newpage
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Executive Summary}
+% ══════════════════════════════════════════════════════════════════════════════
+
+Ghostdiedie is a real-time multiplayer 3D fighting game controlled entirely through a standard laptop webcam.
+No VR headset, no motion capture suit, no proprietary hardware --- only the camera you already own.
+
+A player stands in front of their laptop, throws a punch, and their in-game character throws a punch at the same instant.
+The pipeline from body movement to rendered output runs in under 100\,ms end-to-end.
+Two players anywhere on the internet compete in a fully physics-simulated 3D arena while seeing each other's live webcam feed via peer-to-peer video.
+
+The system is composed of two independently deployable modules:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lll}
+\toprule
+\textbf{Module} & \textbf{Technology} & \textbf{Role} \\
+\midrule
+Ghostdiedie-BE & FastAPI, Supabase, WebSocket & Room management, game state authority, match persistence \\
+Ghostdiedie-FE & React 19, Three.js, React Three & 3D rendering, game UI, in-browser CV, \\
+               & Fiber, MediaPipe Tasks Vision   & WebRTC video \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Computer vision runs entirely in the browser using MediaPipe Tasks Vision, eliminating the need for any local process installation or desktop wrapper.
+The game is accessible from any modern browser with a webcam.
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Motivation and Problem Statement}
+% ══════════════════════════════════════════════════════════════════════════════
+
+Immersive physical interaction in games has historically required expensive, specialised hardware: VR headsets, depth cameras, or proprietary motion controllers.
+These devices impose cost and setup barriers that exclude the majority of potential players.
+
+The design constraint set for Ghostdiedie was deliberately extreme: \textbf{the only sensing hardware available is a built-in laptop webcam, operating at 480$\times$360 pixels at 30\,fps}.
+This constraint forced every technical decision toward maximum extraction of signal from minimal input.
+
+The core research question the project answers is: \textit{Can a sufficiently tight software pipeline from motion to render create a sense of physical presence and responsiveness equivalent in feel to dedicated hardware?}
+
+Our answer, demonstrated through a fully playable game, is yes --- provided that latency, noise, and mapping accuracy are treated as first-class engineering concerns across every layer of the stack.
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{System Overview}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\begin{lstlisting}
++-----------------------------------------------+
+|              Player Machine (Browser)          |
+|                                                |
+|  +------------------------------------------+  |
+|  |          Ghostdiedie-FE                   |  |
+|  |  React 19 + Vite 8                        |  |
+|  |  MediaPipe Tasks Vision (in-browser CV)   |  |
+|  |  React Three Fiber / Rapier (3D + physics)|  |
+|  |  WebRTC (peer-to-peer video)              |  |
+|  +-------------------+----------------------+  |
+|                      |                         |
++----------------------+-------------------------+
+                       | WebSocket (game)
+                       | HTTP (room/user API)
+              +--------+--------+
+              | Ghostdiedie-BE  |
+              | FastAPI         |
+              | Room Manager    |
+              | Combat Engine   |
+              | Supabase        |
+              +-----------------+
+\end{lstlisting}
+\begin{center}
+\textit{High-Level Architecture}
+\end{center}
+
+The frontend runs entirely in the browser.
+MediaPipe Tasks Vision performs pose detection directly on the webcam feed using the GPU-accelerated WebAssembly backend.
+Detected actions are sent to the backend's WebSocket endpoint (\texttt{wss://\{host\}/ws/\{room\_code\}}).
+Peer-to-peer video is established directly between both players via WebRTC, using the game WebSocket as a signalling channel.
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Computer Vision Layer (In-Browser)}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Pipeline Overview}
+
+\begin{lstlisting}
+Webcam (browser getUserMedia)
+  -> MediaPipe PoseLandmarker (lite, float16, GPU delegate)
+  -> Landmark extraction (33 body keypoints)
+  -> Action detector ensemble (JS)
+  -> Priority filtering (one action per frame)
+  -> onAction callback -> game logic
+  -> Overlay canvas: mirrored video + skeleton + hit zones
+\end{lstlisting}
+\begin{center}
+\textit{CV Pipeline}
+\end{center}
+
+\subsection{Pose Detection}
+
+The CV layer uses \textbf{MediaPipe Tasks Vision} (\texttt{@mediapipe/tasks-vision@0.10.34}) with the \texttt{pose\_landmarker\_lite} model (float16) and GPU delegate, running in \texttt{VIDEO} mode at approximately 20\,fps ($\sim$50\,ms per frame).
+
+The pose model produces 33 normalised landmarks.
+Ghostdiedie uses a subset of 13 landmarks:
+
+\begin{itemize}[nosep]
+  \item \textbf{Nose} --- headbutt detection and lateral walk calibration
+  \item \textbf{Left/Right Shoulder} --- torso bounding box, depth estimation, calibration
+  \item \textbf{Left/Right Elbow} --- punch arm chain
+  \item \textbf{Left/Right Wrist} --- punch entry zone detection
+  \item \textbf{Left/Right Hip} --- kick detection, jump baseline, depth walk
+  \item \textbf{Left/Right Knee} --- available but unused in current build
+\end{itemize}
+
+\textbf{Coordinate system note:}
+The raw (non-flipped) webcam stream is fed into MediaPipe, and mirroring is applied only at draw time on the overlay canvas.
+Therefore \texttt{RIGHT\_*} landmarks correspond to the screen-right side and \texttt{LEFT\_*} landmarks to screen-left --- the opposite of what a flipped-frame pipeline would produce.
+
+\subsection{Calibration}
+
+On startup the \texttt{WalkDetector} enters a \textbf{75-frame calibration phase} ($\approx$3.75\,s at 20\,fps).
+During this period, the player stands in a neutral, forward-facing stance.
+The calibrator records:
+
+\begin{itemize}[nosep]
+  \item \texttt{cal\_nose\_x}: mean nose $x$ position --- establishes the lateral centre
+  \item \texttt{cal\_shoulder\_w}: mean shoulder width --- establishes depth neutral
+\end{itemize}
+
+These two reference values are the anchors for all movement detection.
+Without calibration, lateral and depth actions cannot be recognised.
+Calibration completion triggers the \texttt{gameReady} flag, enabling all action detectors.
+Re-calibration can be triggered programmatically by calling \texttt{recalibrate()}, which resets the calibration buffer and restarts the 75-frame collection cycle.
+
+\subsection{Action Detectors}
+
+\subsubsection{Punch (PunchDetector)}
+
+\textbf{Principle:} A punch is detected when the wrist enters the torso bounding box with sufficient velocity.
+
+The torso bounding box is constructed from shoulder and hip landmarks:
+\begin{itemize}[nosep]
+  \item $X_1 = \min(\text{all shoulder/hip } x)$, \quad $X_2 = \max(\text{all shoulder/hip } x)$
+  \item $Y_1 = \text{top of shoulders}$, \quad $Y_2 = Y_1 + 0.55 \times (\text{shoulder-to-hip height})$
+\end{itemize}
+
+The box is split vertically at its centre $x$.
+Each frame, a punch fires when all of the following hold:
+\begin{enumerate}[nosep]
+  \item Wrist was \emph{outside} the zone last frame
+  \item Wrist is \emph{inside} the zone this frame (zone entry)
+  \item Wrist speed $> 12$\,px/frame (Euclidean distance from previous position)
+  \item Not within per-side cooldown of \textbf{0.25\,s}
+\end{enumerate}
+
+A two-wrist overlap guard ($< 60$\,px separation) prevents false positives from blocking postures.
+Visibility checks require at minimum 0.6 landmark confidence; landmarks within 2\% of the frame edge are discarded.
+
+\subsubsection{Kick (KickDetector)}
+
+\textbf{Principle:} Hip tilt asymmetry signals a leg raise.
+
+The detector computes the signed difference $\Delta_y = |lh.y - rh.y|$ for each side.
+When $\Delta_y > 0.06$ (normalised units), the side transitions \emph{grounded} $\to$ \emph{raised} and a ``kick'' fires.
+Cooldown is 0.6\,s per side.
+
+\subsubsection{Jump (JumpDetector)}
+
+\textbf{Principle:} Jump fires \textbf{on landing}, not on takeoff.
+
+A rolling 20-frame baseline of hip $y$ is maintained.
+When $\text{hip}_y < \text{baseline} - 0.04$ the player enters air state; the jump event fires when $\text{hip}_y \geq \text{baseline} - 0.012$ (return to ground).
+Cooldown is 0.8\,s.
+If shoulder width exceeds 115\% of baseline (forward lean), the detector ignores the event.
+
+\subsubsection{Headbutt (HeadbuttDetector)}
+
+\textbf{Principle:} A fast, straight downward nod of the head.
+
+A ``headbutt'' fires when all three conditions hold simultaneously:
+\begin{itemize}[nosep]
+  \item Downward nose velocity $> 0.025$ normalised units per frame
+  \item Horizontal displacement $< 40\%$ of vertical displacement (straight-line constraint)
+  \item Shoulder width not $> 112\%$ of calibrated baseline (no forward lean)
+\end{itemize}
+
+A 20-frame shoulder width buffer is maintained for the shoulder constraint check.
+Cooldown is 0.8\,s.
+
+\subsubsection{Walk / Move (WalkDetector)}
+
+\textbf{Lateral movement:} Nose $x$ displacement from \texttt{cal\_nose\_x}, thresholded at $\pm(\texttt{cal\_shoulder\_w} \times 0.6)$.
+Fires ``walk left'' or ``walk right'' with 1.0\,s cooldown per side.
+
+\textbf{Depth movement:} Smoothed shoulder width (14-frame window) compared to calibrated baseline:
+
+\[
+\texttt{shoulder\_w} > 1.40 \times \text{cal} \Rightarrow \text{``walk forward''} \qquad
+\texttt{shoulder\_w} < 0.80 \times \text{cal} \Rightarrow \text{``walk backward''}
+\]
+
+Depth walk fires continuously at 0.4\,s intervals while the player holds the zone.
+A jump rejection guard prevents depth walk from firing when hip $y$ displacement exceeds 0.03 (player is mid-jump).
+
+\subsection{Action Priority and Suppression}
+
+Actions are not emitted independently; a priority filter runs each frame:
+
+\[
+\text{headbutt} > \text{jump} > \text{kick} > \text{punch} > \text{lateral walk} > \text{depth walk}
+\]
+
+Only one action is emitted per frame.
+The priority system is enforced in the \texttt{usePoseDetection} hook: detectors are evaluated in priority order, and the first detection short-circuits the remaining checks.
+
+\subsection{Overlay Canvas}
+
+The detection hook renders a debug overlay on a canvas element showing:
+
+\begin{itemize}[nosep]
+  \item Mirrored video feed
+  \item Pose skeleton (cyan lines between joints)
+  \item Torso bounding box (white outline) --- the punch detection zone
+  \item Walk zones (blue = left, red = right lateral walk thresholds)
+  \item Joint dots (cyan circles on shoulders, hips, knees)
+  \item Nose highlight (green circle)
+  \item Wrist circles (left = blue, right = orange-red)
+  \item Calibration progress bar (white outline that fills during the 75-frame calibration phase)
+\end{itemize}
+
+This overlay is displayed during the Calibration Page to give the player visual feedback on their pose and detection readiness.
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Backend Layer (Ghostdiedie-BE)}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Stack}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{ll}
+\toprule
+\textbf{Component} & \textbf{Technology} \\
+\midrule
+Web framework  & FastAPI 0.115 + Uvicorn 0.32 \\
+Database       & Supabase (PostgreSQL) via \texttt{supabase-py} 2.9.1 \\
+Room state     & In-memory Python \texttt{dict} \\
+Face processing & OpenCV Headless + Pillow \\
+Auth           & API Key (\texttt{X-API-Key} header) \\
+Deployment     & Procfile-based (Railway-compatible) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{HTTP API}
+
+All HTTP endpoints (except WebSocket) require the \texttt{X-API-Key} header.
+
+\subsubsection{Face Processing --- \texttt{POST /api/face}}
+
+Accepts a multipart image upload.
+Processing pipeline:
+\begin{enumerate}[nosep]
+  \item Decode image with OpenCV
+  \item Convert to greyscale
+  \item Run Haar cascade frontal face detector (\texttt{scaleFactor=1.1}, \texttt{minNeighbors=5}, \texttt{minSize=(60,60)})
+  \item Fall back to centre crop if no face detected
+  \item Apply 35\% padding around detected bounding box
+  \item Resize to 256$\times$256 with LANCZOS resampling
+  \item Apply circular alpha mask (ellipse fill on L-mode image)
+  \item Encode as PNG $\to$ base64 data URL
+\end{enumerate}
+
+Returns \texttt{\{face\_id, face\_url\}}.
+The \texttt{face\_url} is a \texttt{data:image/png;base64,...} string composited onto the character's head mesh in the 3D renderer.
+
+\subsubsection{User Registration --- \texttt{GET /api/user/register}}
+
+Parameters: \texttt{name}, \texttt{face\_id}.
+Looks up the face URL and upserts a user record into Supabase's \texttt{users} table.
+Returns \texttt{\{user\_id, name, profile\_image\_url\}}.
+
+\subsubsection{Room Management}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lp{9.5cm}}
+\toprule
+\textbf{Endpoint} & \textbf{Description} \\
+\midrule
+\texttt{GET /api/room/create} & Creates a room with an 8-digit random numeric code. Owner initialised with \texttt{confirmed=False}, \texttt{character\_selected=False}, \texttt{calibration\_ready=False}. TTL: 180\,s. \\
+\texttt{GET /api/room/join} & Guest joins by code. Room status $\to$ \texttt{ready}. \\
+\texttt{GET /api/room/arena} & Owner sets arena key (\texttt{arena} or \texttt{arena2}). Polled by guest via \texttt{room/status}. \\
+\texttt{GET /api/room/character} & Either player sets \texttt{character\_id}. Flags \texttt{character\_selected=True}. \\
+\texttt{GET /api/room/calibration} & Either player marks calibration complete. Both ready $\to$ status \texttt{calibrated}. \\
+\texttt{GET /api/room/confirm} & Either player confirms. Both confirmed $\to$ status \texttt{confirmed}. \\
+\texttt{GET /api/room/status} & Polling endpoint. Returns full room state, TTL, and all \texttt{both\_*} flags. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Room state machine:
+\[
+\texttt{waiting} \to \texttt{ready} \to \texttt{calibrated} \to \texttt{confirmed} \to \texttt{playing} \to \texttt{finished}
+\]
+
+\subsubsection{Characters --- \texttt{GET /api/characters}}
+
+Characters are stored in Supabase.
+The database seeds 5 characters:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{clccr}
+\toprule
+\textbf{ID} & \textbf{Name} & \textbf{Max HP} & \textbf{Attack} & \textbf{Max Gauge} \\
+\midrule
+1 & Jin      & 100 & 15 & 100 \\
+2 & Kazuya   & 110 & 13 & 120 \\
+3 & Heihachi &  95 & 17 &  80 \\
+4 & Paul     & 105 & 14 & 100 \\
+5 & King     & 115 & 12 &  90 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textit{Note: the current build normalises all combat stats to shared base values (see \S\ref{sec:combat}). The schema is forward-compatible with per-character differentiation.}
+
+Character images are stored in Supabase Storage (\texttt{character-images/\{id\}.webp}) and served via \texttt{GET /api/characters/\{id\}/image}.
+
+\subsubsection{Match Persistence --- \texttt{POST /api/matches}, \texttt{GET /api/leaderboard}}
+
+Match results are persisted to Supabase's \texttt{matches} table after each game.
+The leaderboard aggregates wins per player name with configurable \texttt{limit} (default 10).
+
+\subsection{Room Manager}
+
+Rooms are stored in a module-level \texttt{dict}.
+A background daemon thread runs a cleanup loop every 10\,s, deleting rooms that have exceeded their 180-second TTL and are not in ``playing'' state.
+Room codes are 8-character decimal strings generated with collision avoidance.
+
+\subsection{WebSocket Game Server --- \texttt{wss://\{host\}/ws/\{room\_code\}}}
+
+Connection is rejected (close code 4001) unless all preconditions hold:
+\begin{enumerate}[nosep]
+  \item Room exists and both players have joined
+  \item Both players have confirmed via \texttt{/api/room/confirm}
+  \item Both players have selected a character via \texttt{/api/room/character}
+  \item Both players have completed calibration via \texttt{/api/room/calibration}
+\end{enumerate}
+
+Duplicate connections by the same \texttt{user\_id} are rejected (close code 4003) to prevent session hijacking.
+
+When both WebSocket connections are established, the server:
+\begin{enumerate}[nosep]
+  \item Calls \texttt{init\_combat\_state(players)} to initialise HP, gauge, and action timestamps
+  \item Sets initial positions: \texttt{[[0,0,6], [0,0,-6]]} (opposing ends of arena Z-axis)
+  \item Computes \texttt{countdown\_start\_ms = server\_now\_ms + 1500}
+  \item Sets \texttt{fight\_start\_time = (countdown\_start\_ms + 6400) / 1000.0}
+  \item Sends \texttt{game\_start} to both players
+\end{enumerate}
+
+\textbf{Message routing:}
+\begin{itemize}[nosep]
+  \item \texttt{player\_action} $\to$ processed by combat engine; attacker receives \texttt{action\_result}, defender receives \texttt{hit\_received}
+  \item \texttt{position\_sync} $\to$ updates server-side position for range checks; relayed to opponent
+  \item \texttt{attack\_anim}, \texttt{webrtc\_*} $\to$ relayed to opponent verbatim
+\end{itemize}
+
+\textbf{AFK detection:} a 30-second inactivity timeout per player.
+AFK status is checked every 3 seconds.
+On timeout, \texttt{afk\_timeout} is broadcast and the room is terminated.
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Frontend Layer (Ghostdiedie-FE)}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Stack}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{ll}
+\toprule
+\textbf{Concern} & \textbf{Technology} \\
+\midrule
+Framework       & React 19 + Vite 8 \\
+3D rendering    & Three.js 0.183 via React Three Fiber 9 \\
+Physics         & \texttt{@react-three/rapier} 2.2 (Rapier WASM) \\
+3D helpers      & \texttt{@react-three/drei} 10 \\
+Routing         & React Router v7 \\
+Styling         & TailwindCSS 4 \\
+In-browser CV   & \texttt{@mediapipe/tasks-vision} 0.10.34 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Application Flow}
+
+\begin{lstlisting}
+LandingPage  (/)
+  -> LobbyPage  (/start)
+       face photo upload + name entry
+       -> CreateRoom  (/create)  -+
+       -> JoinRoom    (/join)    -+-> ArenaSelect      (/arena)
+                                      -> CharacterSelect  (/select)
+                                      -> CalibrationPage  (/calibration)
+                                      -> GameScene         (/game)
+\end{lstlisting}
+
+Pages communicate through shared state via \texttt{AppFlow.jsx}.
+User ID and face URL are stored in component state.
+Room code is passed across all room-flow pages.
+
+\textbf{Page descriptions:}
+\begin{itemize}[nosep]
+  \item \textbf{LandingPage} (\texttt{/}) --- Logo and START button.
+  \item \textbf{LobbyPage} (\texttt{/start}) --- Face upload via webcam, name input, user registration. Routes to Create or Join.
+  \item \textbf{CreateRoom} (\texttt{/create}) --- Creates room, displays 8-digit code. Polls for guest join. Both confirm to proceed.
+  \item \textbf{JoinRoom} (\texttt{/join}) --- 8-digit code input. Joins room. Shows opponent info. Both confirm to proceed.
+  \item \textbf{ArenaSelect} (\texttt{/arena}) --- Owner chooses between two arena environments (\texttt{arena} or \texttt{arena2}). Guest polls for owner's choice.
+  \item \textbf{CharacterSelect} (\texttt{/select}) --- Four character choices: blue, red, black, white. Both players must confirm selection.
+  \item \textbf{CalibrationPage} (\texttt{/calibration}) --- Live CV preview with pose skeleton overlay. 5-second countdown, then calibration begins. Status indicators show CV connection, player ready, and opponent ready states.
+  \item \textbf{GameScene} (\texttt{/game}) --- Full 3D arena with real-time multiplayer combat.
+\end{itemize}
+
+\subsection{Pose Detection Hook (\texttt{usePoseDetection})}
+
+The \texttt{usePoseDetection} hook manages the full CV pipeline in the browser:
+
+\begin{enumerate}[nosep]
+  \item Loads MediaPipe Task WASM runtime from CDN
+  \item Creates \texttt{PoseLandmarker} with lite float16 model and GPU delegate
+  \item Instantiates all five detectors (Punch, Kick, Jump, Headbutt, Walk)
+  \item Starts a \texttt{requestAnimationFrame} detection loop at $\sim$20\,fps (50\,ms throttle)
+\end{enumerate}
+
+\textbf{Detection loop per frame:}
+\begin{enumerate}[nosep]
+  \item Run \texttt{walk.detect()} --- handles calibration frame accumulation
+  \item If calibration complete $\to$ set \texttt{gameReady = true}
+  \item If \texttt{gameReady}: evaluate detectors in priority order (headbutt $>$ jump $>$ kick $>$ punch $>$ lateral walk $>$ depth walk)
+  \item First detection short-circuits remaining checks
+  \item Call \texttt{onAction(actionName)} callback with the detected action string
+\end{enumerate}
+
+\textbf{States:} \texttt{idle} $\to$ \texttt{loading} $\to$ \texttt{ready} $\to$ \texttt{error}
+
+\subsection{3D Scene (\texttt{GameScene.jsx})}
+
+The game scene is built with React Three Fiber and includes:
+
+\begin{itemize}[nosep]
+  \item \textbf{Arena:} Two environment variants (\texttt{Arena.jsx} --- circular colosseum with yellow theme; \texttt{Arena2.jsx} --- neon synthwave grid with cyan/magenta theme), selectable via \texttt{arena\_key}.
+  \item \textbf{PlayerCharacter:} Four \texttt{.glb} models (blue, red, black, white) loaded via \texttt{useGLTF}. The player's face image (base64 PNG from \texttt{/api/face}) is applied as a texture to the character's head mesh.
+  \item \textbf{OpponentCharacter:} Same models, driven by WebSocket state.
+  \item \textbf{FollowCamera:} Third-person camera positioned behind the player, dynamically tracking both fighters.
+  \item \textbf{HUD:} HP bars, special gauge bars, round counter (dot indicators), player names, face portraits, and WebRTC video overlay.
+\end{itemize}
+
+Characters have Rapier rigid bodies; punches and kicks apply impulses through the physics solver.
+
+\subsection{Game Constants}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lr}
+\toprule
+\textbf{Constant} & \textbf{Value} \\
+\midrule
+\texttt{ARENA\_RADIUS}         & 12 units \\
+\texttt{MOVE\_SPEED}           & 0.05 units/frame \\
+\texttt{JUMP\_FORCE}           & 0.08 \\
+\texttt{GRAVITY}               & 0.004 \\
+\texttt{FIGHTER\_MIN\_DISTANCE} & 1.8 units \\
+\texttt{ARENA\_BOUNDARY\_MARGIN} & 1.5 units \\
+\texttt{PLAYER\_SCALE}         & $[1.5, 1.5, 1.5]$ \\
+\texttt{OPPONENT\_SCALE}       & $[2.5, 2.5, 2.5]$ \\
+\texttt{CAM\_BACK\_DIST}       & 4 units \\
+\texttt{CAM\_HEIGHT}           & 3 units \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Attack} & \textbf{Duration (s)} & \textbf{Cooldown (s)} & \textbf{Hit Time (s)} & \textbf{Range} \\
+\midrule
+left punch  & 0.32 & 0.22 & 0.12 & 1.8 \\
+right punch & 0.32 & 0.22 & 0.12 & 1.8 \\
+kick        & 0.70 & 0.30 & 0.25 & 2.2 \\
+headbutt    & 0.55 & 0.28 & 0.18 & 1.9 \\
+\bottomrule
+\end{tabular}
+\caption{Client-side attack animation parameters}
+\end{table}
+
+\subsection{Multiplayer Hook (\texttt{useMultiplayer})}
+
+Manages the game WebSocket connection to the backend.
+Connects on mount, handles all server $\to$ client messages (\texttt{game\_start}, \texttt{round\_start}, \texttt{round\_end}, \texttt{game\_end}, \texttt{action\_result}, \texttt{hit\_received}, \texttt{opponent\_left}, \texttt{afk\_timeout}), and sends \texttt{player\_action} and \texttt{position\_sync} upstream.
+
+\subsection{WebRTC Video (\texttt{useWebRTC})}
+
+WebRTC peer connection for live video.
+The owner (\texttt{player\_index === 0}) acts as the offer initiator.
+ICE candidates are exchanged via the game WebSocket relay.
+STUN servers:
+\begin{itemize}[nosep]
+  \item \texttt{stun:stun.l.google.com:19302}
+  \item \texttt{stun:stun1.l.google.com:19302}
+\end{itemize}
+
+The remote video stream renders as a picture-in-picture overlay during combat, establishing social presence.
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Real-Time Networking Architecture}
+% ══════════════════════════════════════════════════════════════════════════════
+
+Ghostdiedie runs two concurrent real-time channels per game session:
+
+\subsection{WebSocket --- Game State Channel}
+
+\textbf{Path:} Client $\to$ Backend $\to$ Client (server-mediated)
+
+Used for game events, combat results, position synchronisation, animation relay, and WebRTC signalling.
+All game state is \textbf{server-authoritative}.
+The backend is the source of truth for HP, gauge, KO, and round results.
+
+\subsection{WebRTC --- Video Channel}
+
+\textbf{Path:} Client $\leftrightarrow$ Client (peer-to-peer after ICE negotiation)
+
+Used exclusively for live webcam video.
+No game data traverses WebRTC.
+This separation ensures:
+\begin{itemize}[nosep]
+  \item Game state latency is not polluted by video bandwidth
+  \item Video quality can degrade independently of game playability
+  \item The backend does not process video data
+\end{itemize}
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Combat System Design}
+\label{sec:combat}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Player State}
+
+Each player carries:
+\begin{itemize}[nosep]
+  \item \textbf{HP:} starts at 200, decremented by hits
+  \item \textbf{Special Gauge:} 0--100, accumulates on attacks and blocks, spent on special moves
+  \item \textbf{Action state:} last action type, last action timestamp, current block flag
+\end{itemize}
+
+\subsection{Damage Model}
+
+All characters share identical combat stats in the current build:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lccc}
+\toprule
+\textbf{Action} & \textbf{Base} & \textbf{Multiplier} & \textbf{Final} \\
+\midrule
+right punch & 8 & 1.0$\times$ &  8 \\
+left punch  & 8 & 1.0$\times$ &  8 \\
+kick        & 8 & 1.3$\times$ & $\approx$10 \\
+headbutt    & 8 & 1.15$\times$ & $\approx$9 \\
+special     & 8 & 3.0$\times$ & 24 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Modifiers applied in order:
+\begin{enumerate}[nosep]
+  \item \textbf{First-hit bonus (1.2$\times$):} if the opponent's last action was $> 1.0$\,s ago and the incoming attack is not a special.
+  \item \textbf{Block (0.5$\times$):} if the defender is in block state, damage is halved; defender gains +8 gauge.
+  \item \textbf{Special cost:} requires exactly 100 gauge; silently discarded if insufficient.
+\end{enumerate}
+
+\subsection{Gauge Economy}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lr}
+\toprule
+\textbf{Event} & \textbf{Gauge Change} \\
+\midrule
+Land a punch / kick / headbutt & +12 \\
+Land a special                 & $-$100 \\
+Block a hit                    & +8 (defender) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Gauge caps at 100 and floors at 0.
+
+\subsection{Attack Range Enforcement (Server-Side)}
+
+The server tracks each player's 3D world position from \texttt{position\_sync} messages.
+Before processing any attack, it computes:
+
+\[
+d = \sqrt{(x_1 - x_2)^2 + (y_1 - y_2)^2 + (z_1 - z_2)^2}
+\]
+
+Per-action maximum ranges (world units):
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lr}
+\toprule
+\textbf{Action} & \textbf{Max Range} \\
+\midrule
+left punch / right punch & 2.3 \\
+kick      & 3.0 \\
+headbutt  & 1.9 \\
+special   & 2.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Attacks that exceed range return a \texttt{missed=True} result with zero damage.
+The range constants include a buffer above the frontend's \texttt{FIGHTER\_MIN\_DISTANCE} (1.8 units) to account for position-sync lag.
+
+\subsection{Round and Match Structure}
+
+\begin{itemize}[nosep]
+  \item \textbf{Best of 3 rounds:} first player to win 2 rounds wins the match
+  \item Round ends on KO (defender HP $\leq 0$)
+  \item After KO: 3.5-second pause, then \texttt{round\_start} or \texttt{game\_end}
+  \item Between rounds: HP resets to 200, gauge to 0, action timestamps reset
+  \item \texttt{game\_end} carries \texttt{winner\_name}, \texttt{loser\_name}, \texttt{duration\_seconds}
+\end{itemize}
+
+\subsection{Countdown and Combat Lock}
+
+Actions sent before \texttt{fight\_start\_time} are rejected server-side:
+
+\[
+\texttt{fight\_start\_time} = \frac{\texttt{countdown\_start\_ms} + 6400}{1000}
+\]
+
+6400\,ms $=$ 5 countdown steps $\times$ 1000\,ms $+$ 1400\,ms ``\textit{FIGHT!}'' display.
+The countdown is synchronised to a shared \texttt{server\_now\_ms} reference, so both players' countdowns tick in lockstep regardless of clock skew.
+
+The client computes a clock offset: \texttt{serverClockOffsetMs = server\_now\_ms - Date.now()}, and uses this offset for all countdown timing.
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Full Game Loop}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\begin{lstlisting}
+[Lobby]
+  1. POST /api/face {file}
+     <- {face_id, face_url}           (256x256 circular PNG, base64)
+
+  2. GET /api/user/register?name=...&face_id=...
+     <- {user_id, name, profile_image_url}
+
+[Room Setup]
+  Owner: GET /api/room/create?user_id=...&character_id=...
+         <- {code, owner, expires_in}     (8-digit code)
+  Guest: GET /api/room/join?code=...&user_id=...&character_id=...
+         <- {success, code, owner, guest}
+
+[Arena Select]
+  Owner: GET /api/room/arena?code=...&user_id=...&arena_key=...
+         <- {updated, arena_key}
+  Guest: Polls GET /api/room/status until arena_key is set
+
+[Character Select]
+  Both: GET /api/room/character?code=...&user_id=...&character_id=...
+        <- {updated, character_id, both_characters_selected}
+
+[Calibration]
+  Both stand neutral ~3.75s (75 frames at ~20fps), then:
+  GET /api/room/calibration?code=...&user_id=...&ready=true
+  <- {updated, ready, both_calibrated}
+
+[Confirm -> WebSocket]
+  Both: GET /api/room/confirm?code=...&user_id=...
+        <- {confirmed, both_confirmed}
+
+  Both: Connect wss://{host}/ws/{room_code}?user_id={user_id}
+        <- game_start: {player_index, server_now_ms,
+                        countdown_start_ms, me, opponent}
+
+[Combat]
+  [5-second countdown synchronized to server_now_ms]
+  -> player_action: {type, action}
+  <- action_result: {damage, first_hit, blocked, is_special,
+                     missed, my_hp, opponent_hp, my_gauge,
+                     opponent_gauge}
+  opponent <- hit_received: {same fields, perspective-swapped}
+  -> position_sync: {position:[x,y,z], isMoving, movingBackward}
+  -> attack_anim / webrtc_offer / webrtc_answer / webrtc_ice
+
+[Round End]
+  <- round_end: {round_number, winner_index, round_wins, game_over}
+  [3.5s pause]
+  if game_over=false: <- round_start (HP/gauge reset + new countdown)
+  if game_over=true:  <- game_end: {winner_name, loser_name,
+                          duration_seconds, round_wins}
+
+[Post-Game]
+  POST /api/matches -> persist result
+  GET  /api/leaderboard
+\end{lstlisting}
+\begin{center}
+\textit{Complete Client-Server Interaction Sequence}
+\end{center}
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Latency Budget and Optimisation}
+% ══════════════════════════════════════════════════════════════════════════════
+
+End-to-end latency (user moves $\to$ in-game response) breaks down as follows:
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Stage} & \textbf{Typical} & \textbf{Optimisations Applied} \\
+\midrule
+Camera frame capture      & $\sim$33\,ms    & Browser \texttt{getUserMedia} \\
+MediaPipe inference       & 15--20\,ms      & Lite model, float16, GPU delegate \\
+Action detection (JS)     & $<$1\,ms        & Pure JavaScript arithmetic \\
+Game WebSocket (to srv)   & 10--80\,ms      & Network-dependent \\
+Combat engine             & $<$1\,ms        & Pure Python arithmetic \\
+WebSocket (to opponent)   & 10--80\,ms      & Network-dependent \\
+Three.js render           & $<$16\,ms       & 60\,fps target \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Critical path for the player's own feedback} (movement $\to$ visual):\\
+camera + inference + detection + render $\approx$ \textbf{65--70\,ms} on typical hardware.
+
+\textbf{Critical path for multiplayer hit confirmation:}\\
+the above + two network hops $\approx$ \textbf{100--200\,ms} on typical broadband.
+
+Key architectural decisions to minimise latency:
+\begin{itemize}[nosep]
+  \item \textbf{In-browser CV:} eliminates IPC overhead --- no local WebSocket bridge, no separate process.
+  \item \textbf{GPU-delegated inference:} MediaPipe uses WebAssembly with GPU acceleration, keeping inference under 20\,ms.
+  \item \textbf{Fire-on-landing jump:} avoids queuing events during the air phase.
+  \item \textbf{Server-side position tracking:} range checks use the last known position, avoiding a synchronous request before each hit.
+  \item \textbf{Countdown by server timestamp:} eliminates client clock skew from the countdown phase.
+\end{itemize}
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Security Model}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{API Key Authentication}
+
+All HTTP endpoints require a static \texttt{X-API-Key} header configured via environment variable.
+WebSocket connections are excluded to simplify browser connections.
+Room creation and join endpoints validate that \texttt{user\_id} exists in Supabase before proceeding.
+
+\subsection{Room Access Control}
+
+WebSocket connections are bound to a room code.
+The server verifies the connecting user is listed in the room by \texttt{user\_id}.
+Duplicate connections by the same \texttt{user\_id} are rejected (close code 4003) to prevent session hijacking.
+
+\subsection{Combat Integrity}
+
+All combat outcomes (damage, HP, KO) are computed server-side.
+The client sends only an action label such as \texttt{"right punch"}; it cannot specify damage.
+Range checks are enforced server-side.
+Actions arriving before \texttt{fight\_start\_time} are silently dropped.
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Deployment}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Backend}
+
+The backend ships with a \texttt{Procfile}:
+
+\begin{lstlisting}
+web: uvicorn main:app --host 0.0.0.0 --port $PORT
+\end{lstlisting}
+
+Compatible with Railway, Heroku, Render, or any Procfile-aware platform.
+Environment variables:
+
+\begin{lstlisting}
+SUPABASE_URL=...
+SUPABASE_KEY=...
+API_KEY=...
+\end{lstlisting}
+
+\subsection{Frontend}
+
+The frontend is a standard Vite application deployed as a static site:
+
+\begin{lstlisting}
+npm run build    # produces dist/ via vite build
+\end{lstlisting}
+
+Deployable to Vercel, Netlify, or any static hosting platform.
+The browser-based MediaPipe CV pipeline requires no server-side resources beyond the game backend.
+
+\subsection{Database Schema}
+
+\begin{lstlisting}[language=SQL]
+CREATE TABLE characters (
+    id                BIGSERIAL PRIMARY KEY,
+    name              TEXT NOT NULL,
+    max_hp            INT  NOT NULL DEFAULT 100,
+    attack            INT  NOT NULL DEFAULT 10,
+    max_special_gauge INT  NOT NULL DEFAULT 100,
+    description       TEXT
+);
+
+CREATE TABLE users (
+    id                TEXT PRIMARY KEY,
+    name              TEXT NOT NULL,
+    profile_image_url TEXT,
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE matches (
+    id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    room_code            TEXT   NOT NULL,
+    winner_name          TEXT   NOT NULL,
+    loser_name           TEXT   NOT NULL,
+    winner_character_id  BIGINT REFERENCES characters(id),
+    loser_character_id   BIGINT REFERENCES characters(id),
+    duration_seconds     INT    NOT NULL,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+\end{lstlisting}
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Known Challenges and Engineering Decisions}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Webcam Noise vs. Responsiveness}
+
+Raw pose landmarks are noisy.
+The punch detector's zone-entry model --- rather than velocity thresholding alone --- dramatically reduces false positives: a slow wrist drift into the zone does not fire a punch because the speed threshold (12\,px/frame) is not met.
+The two-wrist overlap guard prevents guarding postures from triggering punches.
+
+The trade-off is a minimum physical movement velocity.
+Testing showed that typical players naturally exceed this threshold when executing deliberate punches.
+
+\subsection{Fire-on-Landing for Jumps}
+
+Detecting a jump on takeoff creates a disconnect: the event fires before the player reaches peak height.
+We fire on landing instead.
+This aligns the in-game event with the player's physical re-engagement with the floor and is consistent with how players think about ``completing'' a jump.
+
+\subsection{Calibration as a Session Boundary}
+
+Rather than using population-average reference values, each player calibrates each session.
+This adapts the system to the player's distance from the camera, natural posture, and hardware.
+The $\sim$3.75-second window (75 frames at $\sim$20\,fps) is a deliberate UX trade-off: it adds friction but removes the need to tune for every possible body size, desk height, and camera angle.
+
+\subsection{Server-Side Positions vs. Client-Side Physics}
+
+Rapier runs client-side; the server does not simulate physics.
+This creates a potential for desync between what a player sees locally and what the server accepts as valid.
+Range constants include a buffer above the frontend's \texttt{FIGHTER\_MIN\_DISTANCE} (1.8 units) to absorb position-sync lag.
+In practice, desync-induced misses are rare under good network conditions.
+
+\subsection{Round System Over Single-Match HP}
+
+A best-of-3 structure was chosen over a single HP bar because it gives both players a chance to adapt after the first round.
+A single bar would strongly favour the player who lands the first special.
+The round-reset creates a natural arc and reduces the impact of early lucky hits.
+
+\subsection{In-Browser CV vs. Native Process}
+
+Running pose detection in the browser rather than as a separate native process (e.g., Python + OpenCV) was a deliberate accessibility decision.
+It eliminates installation friction entirely --- any user with a modern browser and webcam can play immediately.
+The trade-off is that the browser's single-threaded JavaScript environment limits detection to $\sim$20\,fps (vs. $\sim$30\,fps achievable natively), and only the lite MediaPipe model is practical.
+In testing, 20\,fps proved sufficient for responsive gameplay, and the zero-install advantage outweighed the frame rate loss.
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Future Roadmap}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Action Recognition Expansion}
+
+\begin{itemize}[nosep]
+  \item \textbf{Block gesture:} crossing forearms in front of torso
+  \item \textbf{Dodge:} lateral shoulder lean combined with body twist
+  \item \textbf{Combo detection:} time-windowed sequence recognition (e.g., punch-punch-kick)
+  \item \textbf{Improved kick discrimination:} left vs. right kick (currently both emit ``kick'')
+\end{itemize}
+
+\subsection{Technical Improvements}
+
+\begin{itemize}[nosep]
+  \item \textbf{ONNX Runtime inference:} replace MediaPipe with a custom ONNX pose model for lower per-frame latency
+  \item \textbf{Kalman filtering:} replace cooldown-based suppression with Kalman filtering on landmark trajectories
+  \item \textbf{Server-side physics:} move Rapier to the server to eliminate position desync
+  \item \textbf{Horizontal scaling:} migrate from in-process room state to Redis for multi-instance deployments
+\end{itemize}
+
+\subsection{Game Content}
+
+\begin{itemize}[nosep]
+  \item Additional characters with differentiated stats (the schema already supports per-character HP, attack, and gauge)
+  \item Additional arenas
+  \item Asymmetric special moves per character
+  \item Spectator mode via WebSocket broadcast-only connections
+\end{itemize}
+
+\subsection{Platform Expansion}
+
+The CV-to-action pipeline is game-agnostic.
+The same architecture that powers a fighting game can drive fitness applications (rep counting by motion detection), interactive performances (real-time character animation), and social experiences (motion-controlled avatars) --- all without any hardware beyond the camera already built into the user's device.
+
+\vspace{1cm}
+\begin{center}
+\fbox{\parbox{0.85\textwidth}{\centering\itshape
+Ghostdiedie demonstrates that the barrier to embodied interaction is not hardware ---
+it is abstraction quality.
+When the pipeline from movement to response is tight enough,
+presence emerges from software alone.}}
+\end{center}
+
+\end{document}
